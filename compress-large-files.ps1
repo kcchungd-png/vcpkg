@@ -13,14 +13,14 @@ if (-not $rarCommand) {
     $rarCommand = Get-Command 'rar' -ErrorAction SilentlyContinue
 }
 if (-not $rarCommand) {
-    throw '找不到 rar.exe。請確認 WinRAR 已安裝，且 rar.exe 所在資料夾已加入 PATH。WinRAR 通常安裝在 C:\Program Files\WinRAR。'
+    throw 'rar.exe was not found. Install WinRAR and add the WinRAR directory to PATH. The default location is C:\Program Files\WinRAR.'
 }
 $Rar = $rarCommand.Source
 
 $files = [System.Collections.Generic.List[System.IO.FileInfo]]::new()
 foreach ($path in $Paths) {
     if (-not (Test-Path -LiteralPath $path)) {
-        throw "找不到路徑：$path"
+        throw "Path not found: $path"
     }
 
     $item = Get-Item -LiteralPath $path -Force
@@ -50,25 +50,25 @@ try {
         $tempArchive = "$($file.FullName).tmp.$PID.rar"
 
         if ((Test-Path -LiteralPath $archive) -or (Test-Path -LiteralPath $tempArchive)) {
-            throw "壓縮檔或暫存檔已存在：$archive"
+            throw "Archive or temporary file already exists: $archive"
         }
 
-        Write-Host "壓縮：$($file.FullName)"
+        Write-Host "Compressing: $($file.FullName)"
         $tempFiles.Add($tempArchive)
 
         & $Rar a -m5 $tempArchive $file.FullName | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            throw "WinRAR 壓縮失敗：$($file.FullName)"
+            throw "WinRAR compression failed: $($file.FullName)"
         }
 
         & $Rar t $tempArchive | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            throw "RAR 完整性檢查失敗：$($file.FullName)"
+            throw "RAR integrity test failed: $($file.FullName)"
         }
 
         $compressedSize = (Get-Item -LiteralPath $tempArchive).Length
         if ($compressedSize -ge $Limit) {
-            throw "壓縮後仍達 100 MB，保留原檔並停止：$($file.FullName)"
+            throw "Compressed archive is still at least 100 MB; original file was preserved: $($file.FullName)"
         }
 
         $pending.Add([pscustomobject]@{
@@ -81,7 +81,7 @@ try {
     # Move verified archives into place, then remove the originals.
     foreach ($entry in $pending) {
         if (Test-Path -LiteralPath $entry.Archive) {
-            throw "壓縮檔在處理期間出現，保留原檔：$($entry.Archive)"
+            throw "Archive appeared while processing; original file was preserved: $($entry.Archive)"
         }
         Move-Item -LiteralPath $entry.Temp -Destination $entry.Archive
     }
@@ -91,10 +91,10 @@ try {
     }
 
     if ($pending.Count -eq 0) {
-        Write-Host '沒有找到達到 100 MB 的檔案。'
+        Write-Host 'No files of at least 100 MB were found.'
     }
     else {
-        Write-Host "完成：已壓縮並移除 $($pending.Count) 個原始檔案。"
+        Write-Host "Done: compressed and removed $($pending.Count) original file(s)."
     }
 }
 finally {
