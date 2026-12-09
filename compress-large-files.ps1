@@ -8,14 +8,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $Limit = 100000000
 
-$sevenZipCommand = Get-Command '7z.exe' -ErrorAction SilentlyContinue
-if (-not $sevenZipCommand) {
-    $sevenZipCommand = Get-Command '7z' -ErrorAction SilentlyContinue
+$rarCommand = Get-Command 'rar.exe' -ErrorAction SilentlyContinue
+if (-not $rarCommand) {
+    $rarCommand = Get-Command 'rar' -ErrorAction SilentlyContinue
 }
-if (-not $sevenZipCommand) {
-    throw '找不到 7z。請先安裝 7-Zip，並確認 7z.exe 已加入 PATH。'
+if (-not $rarCommand) {
+    throw '找不到 rar.exe。請確認 WinRAR 已安裝，且 rar.exe 所在資料夾已加入 PATH。WinRAR 通常安裝在 C:\Program Files\WinRAR。'
 }
-$SevenZip = $sevenZipCommand.Source
+$Rar = $rarCommand.Source
 
 $files = [System.Collections.Generic.List[System.IO.FileInfo]]::new()
 foreach ($path in $Paths) {
@@ -46,8 +46,8 @@ try {
             continue
         }
 
-        $archive = "$($file.FullName).7z"
-        $tempArchive = "$archive.tmp.$PID"
+        $archive = "$($file.FullName).rar"
+        $tempArchive = "$($file.FullName).tmp.$PID.rar"
 
         if ((Test-Path -LiteralPath $archive) -or (Test-Path -LiteralPath $tempArchive)) {
             throw "壓縮檔或暫存檔已存在：$archive"
@@ -56,14 +56,14 @@ try {
         Write-Host "壓縮：$($file.FullName)"
         $tempFiles.Add($tempArchive)
 
-        & $SevenZip a -t7z -mx=9 $tempArchive $file.FullName | Out-Null
+        & $Rar a -m5 $tempArchive $file.FullName | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            throw "7z 壓縮失敗：$($file.FullName)"
+            throw "WinRAR 壓縮失敗：$($file.FullName)"
         }
 
-        & $SevenZip t $tempArchive | Out-Null
+        & $Rar t $tempArchive | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            throw "7z 完整性檢查失敗：$($file.FullName)"
+            throw "RAR 完整性檢查失敗：$($file.FullName)"
         }
 
         $compressedSize = (Get-Item -LiteralPath $tempArchive).Length
